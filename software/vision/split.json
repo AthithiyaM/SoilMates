@@ -1,0 +1,28 @@
+{
+  "train": {
+    "images": 222,
+    "boxes": 1253,
+    "dates": [
+      "apr-13",
+      "apr-7",
+      "jul-1",
+      "jun-7",
+      "mar-17",
+      "mar-23"
+    ]
+  },
+  "val": {
+    "images": 26,
+    "boxes": 36,
+    "dates": [
+      "apr-20"
+    ]
+  },
+  "test": {
+    "images": 73,
+    "boxes": 492,
+    "dates": [
+      "jun-22"
+    ]
+  }
+}

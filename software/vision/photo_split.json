@@ -1,0 +1,461 @@
+{
+  "source": "https://github.com/Phantom-fs/Herbify-Dataset/tree/b636d126eac58390502273908ae373ecf5f8171e",
+  "images": [
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/144.jpg",
+      "name": "herbify_cilantro_144",
+      "split": "train",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/152.jpg",
+      "name": "herbify_cilantro_152",
+      "split": "train",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/158.jpg",
+      "name": "herbify_cilantro_158",
+      "split": "train",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/182.jpg",
+      "name": "herbify_cilantro_182",
+      "split": "train",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/186.jpg",
+      "name": "herbify_cilantro_186",
+      "split": "train",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/198.jpg",
+      "name": "herbify_cilantro_198",
+      "split": "train",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/202.jpg",
+      "name": "herbify_cilantro_202",
+      "split": "train",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/206.jpg",
+      "name": "herbify_cilantro_206",
+      "split": "train",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/210.jpg",
+      "name": "herbify_cilantro_210",
+      "split": "train",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/214.jpg",
+      "name": "herbify_cilantro_214",
+      "split": "train",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/224.jpg",
+      "name": "herbify_cilantro_224",
+      "split": "train",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/228.jpg",
+      "name": "herbify_cilantro_228",
+      "split": "train",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/232.jpg",
+      "name": "herbify_cilantro_232",
+      "split": "train",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/236.jpg",
+      "name": "herbify_cilantro_236",
+      "split": "train",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/242.jpg",
+      "name": "herbify_cilantro_242",
+      "split": "train",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/246.jpg",
+      "name": "herbify_cilantro_246",
+      "split": "train",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/250.jpg",
+      "name": "herbify_cilantro_250",
+      "split": "train",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/262.jpg",
+      "name": "herbify_cilantro_262",
+      "split": "train",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/266.jpg",
+      "name": "herbify_cilantro_266",
+      "split": "train",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/270.jpg",
+      "name": "herbify_cilantro_270",
+      "split": "train",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/276.jpg",
+      "name": "herbify_cilantro_276",
+      "split": "train",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/280.jpg",
+      "name": "herbify_cilantro_280",
+      "split": "train",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/284.jpg",
+      "name": "herbify_cilantro_284",
+      "split": "train",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/288.jpg",
+      "name": "herbify_cilantro_288",
+      "split": "train",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/292.jpg",
+      "name": "herbify_cilantro_292",
+      "split": "val",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/296.jpg",
+      "name": "herbify_cilantro_296",
+      "split": "val",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/300.jpg",
+      "name": "herbify_cilantro_300",
+      "split": "val",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/312.jpg",
+      "name": "herbify_cilantro_312",
+      "split": "val",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/316.jpg",
+      "name": "herbify_cilantro_316",
+      "split": "val",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/320.jpg",
+      "name": "herbify_cilantro_320",
+      "split": "val",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/324.jpg",
+      "name": "herbify_cilantro_324",
+      "split": "val",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/328.jpg",
+      "name": "herbify_cilantro_328",
+      "split": "val",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/332.jpg",
+      "name": "herbify_cilantro_332",
+      "split": "test",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/336.jpg",
+      "name": "herbify_cilantro_336",
+      "split": "test",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/340.jpg",
+      "name": "herbify_cilantro_340",
+      "split": "test",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/344.jpg",
+      "name": "herbify_cilantro_344",
+      "split": "test",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/348.jpg",
+      "name": "herbify_cilantro_348",
+      "split": "test",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/352.jpg",
+      "name": "herbify_cilantro_352",
+      "split": "test",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/356.jpg",
+      "name": "herbify_cilantro_356",
+      "split": "test",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Coriandrum sativum (Coriander)/360.jpg",
+      "name": "herbify_cilantro_360",
+      "split": "test",
+      "cilantro": true
+    },
+    {
+      "source": "Herbify-Dataset/Mentha (Mint)/568.jpg",
+      "name": "herbify_other_0-00",
+      "split": "train",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Mentha (Mint)/596.jpg",
+      "name": "herbify_other_0-01",
+      "split": "train",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Mentha (Mint)/624.jpg",
+      "name": "herbify_other_0-02",
+      "split": "train",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Mentha (Mint)/670.jpg",
+      "name": "herbify_other_0-03",
+      "split": "train",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Mentha (Mint)/734.jpg",
+      "name": "herbify_other_0-04",
+      "split": "train",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Mentha (Mint)/M-S-002.jpg",
+      "name": "herbify_other_0-05",
+      "split": "train",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Mentha (Mint)/M-S-017.jpg",
+      "name": "herbify_other_0-06",
+      "split": "train",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Mentha (Mint)/M-S-031.jpg",
+      "name": "herbify_other_0-07",
+      "split": "train",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Mentha (Mint)/M-S-044.jpg",
+      "name": "herbify_other_0-08",
+      "split": "val",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Mentha (Mint)/M-S-058.jpg",
+      "name": "herbify_other_0-09",
+      "split": "val",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Mentha (Mint)/M-S-071.jpg",
+      "name": "herbify_other_0-10",
+      "split": "test",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Mentha (Mint)/M-S-085.jpg",
+      "name": "herbify_other_0-11",
+      "split": "test",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Ocimum basilicum (kamakasturi)/IMG_20190929_174015.jpg",
+      "name": "herbify_other_1-00",
+      "split": "train",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Ocimum basilicum (kamakasturi)/IMG_20190929_174258.jpg",
+      "name": "herbify_other_1-01",
+      "split": "train",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Ocimum basilicum (kamakasturi)/IMG_20190929_174524.jpg",
+      "name": "herbify_other_1-02",
+      "split": "train",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Ocimum basilicum (kamakasturi)/IMG_20190929_174632.jpg",
+      "name": "herbify_other_1-03",
+      "split": "train",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Ocimum basilicum (kamakasturi)/IMG_20190929_174753.jpg",
+      "name": "herbify_other_1-04",
+      "split": "train",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Ocimum basilicum (kamakasturi)/IMG_20190929_175050.jpg",
+      "name": "herbify_other_1-05",
+      "split": "train",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Ocimum basilicum (kamakasturi)/IMG_20190929_175227.jpg",
+      "name": "herbify_other_1-06",
+      "split": "train",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Ocimum basilicum (kamakasturi)/IMG_20190929_175344.jpg",
+      "name": "herbify_other_1-07",
+      "split": "train",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Ocimum basilicum (kamakasturi)/IMG_20190929_175459.jpg",
+      "name": "herbify_other_1-08",
+      "split": "val",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Ocimum basilicum (kamakasturi)/IMG_20190929_175711.jpg",
+      "name": "herbify_other_1-09",
+      "split": "val",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Ocimum basilicum (kamakasturi)/IMG_20190929_180214.jpg",
+      "name": "herbify_other_1-10",
+      "split": "test",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Ocimum basilicum (kamakasturi)/IMG_20190929_180306.jpg",
+      "name": "herbify_other_1-11",
+      "split": "test",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Murraya koenigii (Curry)/378.jpg",
+      "name": "herbify_other_2-00",
+      "split": "train",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Murraya koenigii (Curry)/436.jpg",
+      "name": "herbify_other_2-01",
+      "split": "train",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Murraya koenigii (Curry)/502.jpg",
+      "name": "herbify_other_2-02",
+      "split": "train",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Murraya koenigii (Curry)/544.jpg",
+      "name": "herbify_other_2-03",
+      "split": "train",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Murraya koenigii (Curry)/594.jpg",
+      "name": "herbify_other_2-04",
+      "split": "train",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Murraya koenigii (Curry)/644.jpg",
+      "name": "herbify_other_2-05",
+      "split": "train",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Murraya koenigii (Curry)/688.jpg",
+      "name": "herbify_other_2-06",
+      "split": "train",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Murraya koenigii (Curry)/MK-S-008.jpg",
+      "name": "herbify_other_2-07",
+      "split": "train",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Murraya koenigii (Curry)/MK-S-018.jpg",
+      "name": "herbify_other_2-08",
+      "split": "val",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Murraya koenigii (Curry)/MK-S-029.jpg",
+      "name": "herbify_other_2-09",
+      "split": "val",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Murraya koenigii (Curry)/MK-S-039.jpg",
+      "name": "herbify_other_2-10",
+      "split": "test",
+      "cilantro": false
+    },
+    {
+      "source": "Herbify-Dataset/Murraya koenigii (Curry)/MK-S-050.jpg",
+      "name": "herbify_other_2-11",
+      "split": "test",
+      "cilantro": false
+    }
+  ]
+}

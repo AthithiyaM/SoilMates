@@ -42,7 +42,7 @@ class CilantroDetector:
         ]
 
 
-def overlay(cv2, frame, detections, elapsed, detector, fps=None, paused=False, live=False, capture_ms=None):
+def overlay(cv2, frame, detections, elapsed, detector, fps=None, paused=False, live=False):
     height, width = frame.shape[:2]
     scale = min(1.0, 1000 / width, 680 / height)
     if scale < 1.0:
@@ -59,9 +59,8 @@ def overlay(cv2, frame, detections, elapsed, detector, fps=None, paused=False, l
         rate = "  |  Paused"
     elif fps is not None:
         rate = f"  |  {fps:.1f} processed FPS"
-    capture = f"  |  USB frame {capture_ms:.0f} ms" if capture_ms is not None else ""
     lines = [
-        f"Boxes {len(detections)}  |  Scores {score_range}  |  Detector {elapsed:.0f} ms{capture}{rate}",
+        f"Boxes {len(detections)}  |  Scores {score_range}  |  Detector {elapsed:.0f} ms{rate}",
         f"Frame {width}x{height}  |  Model size {detector.size}  |  Confidence {detector.confidence:.2f}  |  NMS IoU {detector.iou:.2f}",
         "Space pause / resume   R reset   Q quit" if live else "R reset   Q quit",
     ]
@@ -95,7 +94,7 @@ def emit_frame(detector, frame, index, output):
     }), file=output, flush=True)
 
 
-def preview(cv2, detector, camera=None, frame=None, latest=None):
+def preview(cv2, detector, camera=None, frame=None):
     cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO)
     cv2.resizeWindow(WINDOW, 800, 700)
     names = ("Confidence (%)", "NMS overlap (%)", "Model size (32 px steps)")
@@ -111,7 +110,7 @@ def preview(cv2, detector, camera=None, frame=None, latest=None):
     completed = deque(maxlen=20)
     first_pass = True
     while True:
-        active = (camera is not None or latest is not None) and not paused
+        active = camera is not None and not paused
         current = tuple(cv2.getTrackbarPos(name, WINDOW) for name in names)
         if current != positions:
             if current[0] != positions[0]:
@@ -125,7 +124,7 @@ def preview(cv2, detector, camera=None, frame=None, latest=None):
             completed.clear()
         new_frame = active and first_pass and frame is not None
         if active and not new_frame:
-            candidate = latest.poll() if latest is not None else read_camera(camera)
+            candidate = read_camera(camera)
             if candidate is not None:
                 frame = candidate
                 new_frame = True
@@ -139,15 +138,14 @@ def preview(cv2, detector, camera=None, frame=None, latest=None):
             if active and len(completed) > 1:
                 fps = (len(completed) - 1) / (completed[-1] - completed[0])
             cv2.imshow(WINDOW, overlay(cv2, frame, detections, elapsed, detector,
-                                       fps=fps, paused=paused, live=camera is not None or latest is not None,
-                                       capture_ms=latest.capture_ms if latest is not None else None))
+                                       fps=fps, paused=paused, live=camera is not None))
             redraw = False
         key = cv2.waitKey(1 if new_frame else 10) & 0xFF
         if key in (ord("q"), 27) or cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1:
             return
         if new_frame:
             completed.append(time.perf_counter())
-        if key == ord(" ") and (camera is not None or latest is not None):
+        if key == ord(" ") and camera is not None:
             paused = not paused
             completed.clear()
             redraw = True
@@ -184,43 +182,22 @@ def run(args, json_output=None):
             return
 
         source = args.stream if args.stream is not None else args.camera
-        if args.memento is not None:
-            from memento_capture import LatestMementoFrame, MementoCapture
-
-            capture = MementoCapture(args.memento)
-        else:
-            capture = cv2.VideoCapture(source)
+        capture = cv2.VideoCapture(source)
         if not capture.isOpened():
             raise RuntimeError("Could not open video stream. Check the URL and camera connection."
                                if args.stream is not None else
                                f"Could not open camera {args.camera}. Check your camera index and permissions.")
-        if args.memento is not None:
-            print("Requesting a frame from the MEMENTO…", file=sys.stderr, flush=True)
-            first_frame = read_camera(capture)
-            height, width = first_frame.shape[:2]
-            print(f"Received {width}x{height} from the MEMENTO.", file=sys.stderr, flush=True)
-            if args.snapshot is not None:
-                detections, elapsed = infer(detector, first_frame)
-                if not cv2.imwrite(str(args.snapshot), overlay(cv2, first_frame, detections, elapsed, detector)):
-                    raise OSError(f"Could not save {args.snapshot}")
-                print(f"Saved {args.snapshot} ({len(detections)} detections).")
-                return
-            if not args.headless:
-                with LatestMementoFrame(capture) as latest:
-                    preview(cv2, detector, frame=first_frame, latest=latest)
-                return
-            emit_frame(detector, first_frame, 0, json_output)
         if not args.headless:
             preview(cv2, detector, camera=capture)
             return
-        index = 1 if args.memento is not None else 0
+        index = 0
         while True:
             emit_frame(detector, read_camera(capture), index, json_output)
             index += 1
     finally:
         if capture is not None:
             capture.release()
-        if not args.headless and args.snapshot is None:
+        if not args.headless:
             cv2.destroyAllWindows()
 
 
@@ -228,7 +205,6 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--camera", type=int, metavar="INDEX")
-    source.add_argument("--memento", metavar="USB_PORT", help="Adafruit MEMENTO running the USB frame server")
     source.add_argument("--image", type=Path)
     source.add_argument("--stream", help="Network video stream URL (for example, an HTTP MJPEG feed)")
     parser.add_argument("--weights", type=Path, help="Override the camera or photo checkpoint")
@@ -237,10 +213,7 @@ def main():
     parser.add_argument("--size", type=int, help="Override model input size")
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--headless", action="store_true", help="Write one JSON object per frame")
-    parser.add_argument("--snapshot", type=Path, help="Save one annotated MEMENTO frame and exit")
     args = parser.parse_args()
-    if args.snapshot is not None and (args.memento is None or args.headless):
-        parser.error("--snapshot requires --memento and cannot be combined with --headless.")
     if args.weights is None:
         args.weights = PHOTO_WEIGHTS if args.image is not None else FIELD_WEIGHTS
     if args.size is None:

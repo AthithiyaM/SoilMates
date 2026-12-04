@@ -35,8 +35,7 @@ python detect.py --stream 'http://CAMERA_IP/STREAM_PATH'
 
 Use the actual stream URL printed by the camera firmware. The Mac runs the
 greenhouse checkpoint and displays detections. Add `--headless` for JSON frames.
-The MEMENTO's USB serial port is not the video stream. This package does not
-install firmware on the camera.
+
 
 ## Run without a window
 

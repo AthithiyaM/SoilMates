@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cilantro Vision</title>
+  <style>
+    :root { color-scheme: dark; font: 15px "Inter", "Geist", system-ui, sans-serif; background: #141815; color: #e7ece5; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header { padding: 21px clamp(16px, 4vw, 48px); border-bottom: 1px solid #303931; }
+    h1 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -.03em; }
+    main { max-width: 1440px; margin: auto; padding: clamp(16px, 4vw, 48px); display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; }
+    aside, form, aside > div { display: grid; gap: 12px; align-content: start; }
+    aside { gap: 22px; }
+    label { display: grid; gap: 6px; font-size: 13px; color: #c4d1c4; }
+    button, select, input { min-height: 41px; font: inherit; border: 1px solid #465347; border-radius: 7px; color: #e7ece5; background: #232c24; }
+    button, select { padding: 0 12px; cursor: pointer; }
+    button:hover:not(:disabled), select:hover { border-color: #a2d6a7; }
+    button:disabled { opacity: .45; cursor: default; }
+    button.primary { background: #b5e7a9; border-color: #b5e7a9; color: #182719; font-weight: 650; }
+    input[type="number"] { width: 100%; padding: 0 9px; font-variant-numeric: tabular-nums; }
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .viewer { min-width: 0; }
+    .stage { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 10; min-height: 270px; background: #0b0e0b; border: 1px solid #303931; border-radius: 12px; overflow: hidden; }
+    .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+    .stage p { color: #aab8a9; margin: 16px; text-align: center; }
+    output { display: block; padding: 12px 2px; min-height: 42px; color: #c0ccbf; font-size: 13px; font-variant-numeric: tabular-nums; }
+    :focus-visible { outline: 2px solid #c1f0b4; outline-offset: 3px; }
+    [hidden] { display: none !important; }
+    @media (max-width: 690px) {
+      main { grid-template-columns: 1fr; gap: 16px; }
+      aside { grid-template-columns: 1fr 1fr; gap: 12px; }
+      form { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; }
+      .stage { min-height: 210px; }
+    }
+  </style>
+</head>
+<body>
+  <header><h1>Cilantro Vision</h1></header>
+  <main>
+    <aside aria-label="Controls">
+      <div>
+        <button class="primary" id="choose" type="button">Open image or video</button>
+        <input id="file" type="file" accept="image/*,video/*,.mov,.m4v" hidden>
+        <button id="camera" type="button">Webcam</button>
+        <button id="pause" type="button" hidden>Pause</button>
+      </div>
+      <label>Mode
+        <select id="mode">
+          <option value="detect">V2 inference</option>
+          <option value="row">Row alignment</option>
+        </select>
+      </label>
+      <form id="settings">
+        <label>Checkpoint
+          <select name="model">
+            <option value="field">Field</option>
+            <option value="photo">Close-up photo</option>
+          </select>
+        </label>
+        <div class="pair">
+          <label>Confidence <input name="confidence" type="number" min="0.01" max="1" step="0.01" value="0.01" required></label>
+          <label>NMS IoU <input name="iou" type="number" min="0" max="1" step="0.01" value="0.45" required></label>
+        </div>
+        <label>Input size <input name="size" type="number" min="32" max="1280" step="32" value="640" required></label>
+      </form>
+    </aside>
+    <section class="viewer" aria-label="Preview">
+      <div class="stage">
+        <p id="placeholder">No source</p>
+        <canvas id="view" aria-label="Analyzed frame" hidden></canvas>
+      </div>
+      <output id="status" aria-live="off"></output>
+    </section>
+    <video id="video" muted playsinline hidden></video>
+  </main>
+  <script>
+    const byId = (id) => document.getElementById(id);
+    const [choose, file, camera, pause, mode, settings, video, view, status, placeholder] =
+      ["choose", "file", "camera", "pause", "mode", "settings", "video", "view", "status", "placeholder"].map(byId);
+    const capture = document.createElement("canvas");
+    const captureContext = capture.getContext("2d", {alpha: false});
+    const displayContext = view.getContext("2d", {alpha: false});
+    let source = null;
+    let stream = null;
+    let objectUrl = null;
+    let sourceRevision = 0;
+    let revision = 0;
+    let busy = false;
+    let scheduled = false;
+    let failed = false;
+    let lastFrameTime = NaN;
+
+    function queueFrame() {
+      if (!scheduled && !busy && source && !failed) {
+        scheduled = true;
+        requestAnimationFrame(analyzeFrame);
+      }
+    }
+
+    function invalidate() {
+      revision++;
+      failed = false;
+      lastFrameTime = NaN;
+      queueFrame();
+    }
+
+    function resetSource() {
+      sourceRevision++;
+      source = null;
+      invalidate();
+      if (stream) for (const track of stream.getTracks()) track.stop();
+      stream = null;
+      video.pause();
+      video.srcObject = null;
+      video.removeAttribute("src");
+      video.load();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      objectUrl = null;
+      pause.hidden = true;
+      pause.textContent = "Pause";
+      camera.textContent = "Webcam";
+      view.hidden = true;
+      placeholder.hidden = false;
+      status.textContent = "";
+    }
+
+    function captureFrame(media) {
+      const width = media instanceof HTMLVideoElement ? media.videoWidth : media.naturalWidth;
+      const height = media instanceof HTMLVideoElement ? media.videoHeight : media.naturalHeight;
+      const scale = Math.min(1, 1280 / Math.max(width, height));
+      capture.width = Math.round(width * scale);
+      capture.height = Math.round(height * scale);
+      captureContext.drawImage(media, 0, 0, capture.width, capture.height);
+      return new Promise((resolve) => capture.toBlob(resolve, "image/jpeg", 0.94));
+    }
+
+    function drawDetections(boxes) {
+      displayContext.drawImage(capture, 0, 0);
+      const lineWidth = Math.max(2, Math.round(capture.width / 480));
+      const fontSize = Math.max(13, Math.round(capture.width / 60));
+      displayContext.lineWidth = lineWidth;
+      displayContext.font = `600 ${fontSize}px system-ui`;
+      displayContext.strokeStyle = "#8df1a7";
+      for (const {xyxy: [left, top, right, bottom], score} of boxes) {
+        displayContext.strokeRect(left, top, right - left, bottom - top);
+        const text = `Cilantro ${Math.round(score * 100)}%`;
+        const labelTop = Math.max(0, top - fontSize - 7);
+        displayContext.fillStyle = "#10291b";
+        displayContext.fillRect(left, labelTop, displayContext.measureText(text).width + 10, fontSize + 7);
+        displayContext.fillStyle = "#c1fbd0";
+        displayContext.fillText(text, left + 5, labelTop + fontSize + 1);
+      }
+    }
+
+    async function analyzeFrame() {
+      scheduled = false;
+      if (!source || failed || busy) return;
+      const current = source;
+      const token = revision;
+      const moving = current instanceof HTMLVideoElement;
+      if ((moving && current.readyState < 2) || (!moving && !current.naturalWidth)) {
+        queueFrame();
+        return;
+      }
+      const frameTime = moving ? current.currentTime : 0;
+      if (frameTime === lastFrameTime) {
+        if (moving && !current.paused) queueFrame();
+        return;
+      }
+      if (mode.value === "detect" && !settings.checkValidity()) {
+        status.textContent = "Check detector settings.";
+        return;
+      }
+
+      lastFrameTime = frameTime;
+      busy = true;
+      try {
+        const params = new URLSearchParams(new FormData(settings));
+        params.set("mode", mode.value);
+        const frame = await captureFrame(current);
+        if (!frame) throw new Error("Could not read this frame.");
+        const reply = await fetch(`/analyze?${params}`, {method: "POST", body: frame});
+        const result = await reply.json();
+        if (!reply.ok) throw new Error(result.error || "Could not analyze the frame.");
+        if (token !== revision) return;
+
+        let overlay;
+        if (result.jpeg) {
+          overlay = new Image();
+          overlay.src = `data:image/jpeg;base64,${result.jpeg}`;
+          await overlay.decode();
+          if (token !== revision) return;
+        }
+        view.width = capture.width;
+        view.height = capture.height;
+        if (overlay) {
+          displayContext.drawImage(overlay, 0, 0);
+          status.textContent = `${result.status} · ${result.ms} ms`;
+        } else {
+          drawDetections(result.detections);
+          status.textContent = `${result.detections.length} detections · ${result.ms} ms`;
+        }
+        placeholder.hidden = true;
+        view.hidden = false;
+      } catch (error) {
+        if (token === revision) {
+          failed = true;
+          status.textContent = error.message;
+        }
+      } finally {
+        busy = false;
+        if (token !== revision || (moving && !current.paused)) queueFrame();
+      }
+    }
+
+    choose.addEventListener("click", () => file.click());
+    file.addEventListener("change", async () => {
+      const selected = file.files[0];
+      if (!selected) return;
+      file.value = "";
+      resetSource();
+      const token = sourceRevision;
+      objectUrl = URL.createObjectURL(selected);
+      status.textContent = "Opening file…";
+      try {
+        if (selected.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|ogv|avi|mkv)$/i.test(selected.name)) {
+          video.src = objectUrl;
+          video.loop = true;
+          await video.play();
+          if (token !== sourceRevision) return;
+          source = video;
+          pause.hidden = false;
+        } else {
+          const image = new Image();
+          image.src = objectUrl;
+          await image.decode();
+          if (token !== sourceRevision) return;
+          source = image;
+        }
+        status.textContent = "Analyzing…";
+        queueFrame();
+      } catch {
+        if (token === sourceRevision) status.textContent = "This browser could not open the file.";
+      }
+    });
+
+    camera.addEventListener("click", async () => {
+      if (stream) {
+        resetSource();
+        return;
+      }
+      const token = sourceRevision;
+      camera.disabled = true;
+      let incoming;
+      try {
+        incoming = await navigator.mediaDevices.getUserMedia({
+          video: {width: {ideal: 1280}, height: {ideal: 720}}, audio: false,
+        });
+        if (token !== sourceRevision) {
+          incoming.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        resetSource();
+        stream = incoming;
+        for (const track of incoming.getVideoTracks()) {
+          track.addEventListener("ended", () => {
+            if (stream === incoming) {
+              resetSource();
+              status.textContent = "Webcam disconnected.";
+            }
+          });
+        }
+        video.srcObject = stream;
+        source = video;
+        await video.play();
+        if (stream !== incoming) return;
+        camera.textContent = "Stop webcam";
+        status.textContent = "Analyzing…";
+        queueFrame();
+      } catch {
+        if (token === sourceRevision || (incoming && stream === incoming)) {
+          if (stream === incoming) resetSource();
+          status.textContent = "Could not open webcam. Check browser camera access.";
+        }
+      } finally {
+        camera.disabled = false;
+      }
+    });
+
+    pause.addEventListener("click", async () => {
+      if (!video.paused) {
+        video.pause();
+        pause.textContent = "Resume";
+        return;
+      }
+      try {
+        await video.play();
+        pause.textContent = "Pause";
+        queueFrame();
+      } catch {
+        status.textContent = "Could not resume video.";
+      }
+    });
+    mode.addEventListener("change", () => {
+      settings.hidden = mode.value === "row";
+      invalidate();
+    });
+    settings.addEventListener("change", invalidate);
+    settings.addEventListener("submit", (event) => {
+      event.preventDefault();
+      invalidate();
+    });
+    window.addEventListener("pagehide", resetSource);
+  </script>
+</body>
+</html>

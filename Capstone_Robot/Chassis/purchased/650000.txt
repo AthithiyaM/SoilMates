@@ -1,0 +1,14 @@
+﻿"Symbol";"Value";"Unit";
+"REFERENCE";"650000";"";
+"TraceParts.PartVersion";"1.0.3";"";
+"SUPPLIER";"Bonnell Aluminum";"";
+"stock_length";"240""";"";
+"measurement";"IN";"";
+"TraceParts.PartNumber";"90-24082022-030215";"";
+"finish";"Clear";"";
+"TraceParts.PartLanguage";"en";"";
+"DESIGN";"650000 - 1.00"" X 1.00"" T-slotted Extrusion";"";
+"TraceParts.InstanceId";"90-24082022-03021578P2ST6ENTHNY6M228NL8S6AD";"";
+"series";"10";"";
+"TraceParts.PartTitle";"650000 - 1.00"" X 1.00"" T-slotted Extrusion";"";
+"TRACEPARTS";"TRACEPARTS";"";

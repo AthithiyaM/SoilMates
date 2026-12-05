@@ -62,7 +62,7 @@
 "XBearingMountHoleDiameter"= 5.5mm'From Zivon image
 "D3@SK_11_X_Bearing_Mount_Holes"="XBearingMountHoleDiameter"
 "XLeadScrewDiameter"= 8mm
-"XLeadScrewLength"= 600mm
+"XLeadScrewLength"= 588mm
 "XLeadScrewLead"= 2mm
 "XLeadScrewOffsetZ"= 0'Centered between two guide rails
 "D1@SK_12_X_Lead_Screw_Profile"="XLeadScrewDiameter"

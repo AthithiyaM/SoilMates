@@ -1,0 +1,11 @@
+﻿"Symbol";"Value";"Unit";
+"TraceParts.PartNumber";"30-30102024-117583";"";
+"REFERENCE";"SLS-S8-BB";"";
+"TraceParts.PartTitle";"Bearing blocks for spindles";"";
+"TraceParts.InstanceId";"30-30102024-1175832RNZB4KHQ9H105R576CE4FWZR";"";
+"SELECTION";"SLS-S8-BB";"";
+"SUPPLIER";"igus GmbH";"";
+"DESIGN";"DryLin®, SLS-S8-BB";"";
+"TRACEPARTS";"TRACEPARTS";"";
+"TraceParts.PartLanguage";"en";"";
+"TraceParts.PartVersion";"1.0.6";"";

@@ -1,4 +1,4 @@
-# SoilMates navigation — Milestone 1
+# SoilMates navigation
 
 This is the headless kinematic foundation for a four-wheel robot that straddles a
 cilantro row. One geared motor drives each side; a nominal 1:1 chain couples that
@@ -103,3 +103,96 @@ circle endpoints and closure, agreement across tick sizes for a held command,
 repeatability, near-straight numerical behaviour, heading wrap, conversions,
 and invalid inputs. These checks verify the mathematical implementation.
 Row-tracking performance and physical model accuracy need separate tests.
+
+## Proportional straight-row following
+
+`StraightRow` defines a centreline with a point and a travel heading.
+`observe_row()` projects the robot's position onto the row's left normal and
+wraps robot heading minus row heading to `[-π, π)`. The controller accepts the
+resulting `RowObservation`, without needing the pose or the row geometry.
+
+For lateral error `e_y` in metres and heading error `e_theta` in radians,
+positive means left of the row or counterclockwise from its travel direction,
+respectively. A robot left of the row and pointing parallel to it should turn
+right (negative yaw); so should a centred robot pointing left. The two terms
+can also oppose one another: as the robot turns toward the row, heading
+feedback starts straightening it before it crosses.
+
+```text
+omega_cmd = -Ky * e_y - Ktheta * e_theta
+```
+
+`Ky` has units rad/(m s), and `Ktheta` has units (rad/s)/rad = 1/s. Both terms
+use current errors. Heading feedback adds damping without differentiating a
+signal: near alignment, heading is proportional to the lateral error rate at
+constant forward speed.
+
+### Why the gains and timestep matter
+
+For a straight row, projecting forward velocity onto the left normal gives
+`e_y_dot = v sin(e_theta)`. The row heading is fixed, so `e_theta_dot = omega`
+away from the wrap discontinuity. Near alignment `sin(e_theta) ≈ e_theta`.
+With constant `v > 0` and the requested yaw applied without limits, the
+linearized system is:
+
+```text
+d/dt [e_y, e_theta]^T = [[0, v], [-Ky, -Ktheta]] [e_y, e_theta]^T
+e_y_ddot + Ktheta e_y_dot + v Ky e_y = 0
+s^2 + Ktheta s + v Ky = 0
+```
+
+The continuous loop is locally asymptotically stable when `Ktheta > 0` and
+`v Ky > 0`. Its natural frequency is `sqrt(v Ky)` and damping ratio is
+`Ktheta / (2 sqrt(v Ky))`. Raising `Ky` or `v` at fixed `Ktheta` makes the
+response faster in natural frequency but less damped, increasing the tendency
+to overshoot or oscillate. Increasing `Ktheta` adds damping, but too much can
+make lateral recovery sluggish. At zero speed the robot cannot close a lateral
+offset; reversing with the same gains gives a positive continuous pole.
+
+If commands are recomputed every `h` seconds and held between ticks, near
+alignment heading ramps linearly during the tick. Integrating the lateral
+velocity over that ramp gives the linearized sampled update:
+
+```text
+e_y_next     = e_y + v h e_theta + (v h^2 / 2) omega_cmd
+e_theta_next = e_theta + h omega_cmd
+```
+
+Substituting the feedback law and requiring both discrete poles inside the unit
+circle yields `v Ky h^2 / 2 < Ktheta h < 2` for `v`, `Ky`, and `h` positive.
+This is a local, unsaturated condition. Exact arc integration in `step_pose()`
+does not remove the effect of holding a stale feedback command between samples.
+
+### Interface and hand check
+
+```python
+from simulation.navigation.row_following import proportional_command
+from simulation.navigation.row_geometry import RowObservation
+
+# Synthetic values for a hand calculation, not tuned robot settings.
+command = proportional_command(
+    RowObservation(lateral_error_m=0.1, heading_error_rad=0.0),
+    ky=2.0,
+    ktheta=0.5,
+    forward_velocity_mps=0.2,
+    effective_track_m=0.5,
+)
+```
+
+The yaw request is `-0.2 rad/s`. Using `side_speeds_from_twist()` with the
+explicit effective track width gives left `0.25 m/s` and right `0.15 m/s`.
+The immutable `DriveCommand` reports these requests along with forward velocity
+and yaw rate. Inputs must be finite, heading must be in `[-π, π)`, gains must
+be nonnegative, and effective track must be positive. A zero forward request
+stops both sides even with nonzero tracking errors; a negative request raises
+`ValueError`.
+
+Requests are unsaturated. A tight turn may request that the inner side reverse.
+If a later caller has an explicit symmetric side-speed cap, it can scale both
+requests by the same factor to preserve curvature while reducing speed and yaw
+rate. There is no assumed motor limit or default gain.
+
+The navigation test command above also runs the controller checks. Hand-computed
+cases verify steering signs, gain contributions, drivetrain conversion,
+stationary behaviour, and invalid inputs. Closed-loop convergence and overshoot
+require trajectory tests; physical suitability requires hardware validation.

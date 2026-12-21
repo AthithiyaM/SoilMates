@@ -72,8 +72,8 @@ y_next = y + chord sin(θ + δ/2)
 
 This update is exact for a held command up to floating-point error. The sinc
 form includes straight motion and avoids cancellation on nearly straight arcs.
-The caller supplies the tick size; the stepper does not read a clock. A future
-runner will hold the tick size fixed independently of render rate.
+The caller supplies the tick size; the stepper does not read a clock. The
+closed-loop runner holds the tick size fixed independently of render rate.
 
 ## Try it and run the checks
 
@@ -196,3 +196,59 @@ The navigation test command above also runs the controller checks. Hand-computed
 cases verify steering signs, gain contributions, drivetrain conversion,
 stationary behaviour, and invalid inputs. Closed-loop convergence and overshoot
 require trajectory tests; physical suitability requires hardware validation.
+
+## Headless closed-loop simulation
+
+`RowSimulation` connects `observe_row()`, `proportional_command()`, and
+`step_pose()`. At tick `k`, the ground-truth pose determines the observation.
+The controller sees only the observation and its settings. The runner applies
+the requested left and right speeds directly and holds them for one tick.
+Integrating that motion gives the next pose, which determines the next
+observation. Shorter ticks let the controller react sooner to changing errors;
+exact arc integration alone does not guarantee sampled feedback stability.
+
+`SimulationConfig` takes an initial `Pose`, a `StraightRow`, `ky`, `ktheta`,
+`forward_velocity_mps`, `effective_track_m`, `dt_s`, and `duration_s`. Both
+timing inputs must be positive and finite. Duration must span a whole number
+of ticks (within floating-point tolerance); there is no partial final step.
+
+### Telemetry and visualization interface
+
+| Interface | Behaviour |
+| --- | --- |
+| `simulation.config` | Immutable scenario settings, including row geometry, gains, and derived `num_steps`. |
+| `simulation.current` | Latest immutable `SimulationSample`, available immediately at tick zero. |
+| `simulation.step()` | Advances one tick and returns the new sample. At completion it returns the existing terminal sample without advancing. |
+| `simulation.run()` | Advances all remaining ticks and returns the complete history, including tick zero. |
+| `simulation.history` | Read-only snapshot of all samples recorded so far. |
+| `simulation.done` | True at the final tick. |
+| `simulation.reset()` | Clears the trace and returns the initial sample for the same configuration. |
+
+Each sample stores `tick`, `sim_time_s = tick * dt_s`, ground-truth `pose`,
+`observation` (lateral and heading errors), and `command` (requested forward
+velocity, yaw rate, and left/right side speeds). The pose and observation are
+at the recorded time. The command applies **from that time until the next
+sample**. A run of `N` steps therefore has `N+1` samples, and the final sample
+has `command=None`. A UI can pause by not calling `step()`, render `current`,
+and draw the trajectory from the recorded poses. Playback speed controls how
+often the UI calls `step()`, without changing `dt_s`.
+
+### Run a recovery example
+
+From the repository root:
+
+```sh
+python -m simulation.navigation.row_simulation_example
+```
+
+The robot starts 0.15 m left of the row and points 10° farther left. It initially
+steers right even though its current heading still carries it away from the row.
+The script prints the initial and final errors for a 10 s run. The example and
+recovery tests use a synthetic speed of 0.20 m/s. Choosing a local natural
+frequency of 0.8 rad/s and damping ratio of 0.9 gives `Ky = 3.2 rad/(m s)` and
+`Ktheta = 1.44 1/s`. With `dt_s = 0.05`, the sampled stability check is
+`0.0008 < 0.072 < 2`. The track width is a test fixture.
+
+The navigation test suite checks timing, telemetry, replay, and trajectory
+recovery from several initial misalignments in the ideal model. Convergence in
+these scenarios does not establish field requirements or physical robot accuracy.

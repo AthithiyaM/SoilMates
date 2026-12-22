@@ -252,3 +252,76 @@ frequency of 0.8 rad/s and damping ratio of 0.9 gives `Ky = 3.2 rad/(m s)` and
 The navigation test suite checks timing, telemetry, replay, and trajectory
 recovery from several initial misalignments in the ideal model. Convergence in
 these scenarios does not establish field requirements or physical robot accuracy.
+
+## Controller gain evaluation
+
+From the repository root, run the 19 named scenarios and export `summary.csv`
+and a telemetry CSV per scenario:
+
+```sh
+python -m simulation.navigation.evaluate_controller --out simulation/navigation/evaluation-output
+```
+
+For report figures, install optional Matplotlib (`python -m pip install
+matplotlib`) and add `--plots`. The four SVGs compare gains, initial conditions,
+forward speed, and timestep. Each shows the trajectory relative to the row,
+both error histories with tolerance bands, and both held side-speed requests.
+Generated outputs in `evaluation-output/` are ignored by Git.
+
+### Reading the metrics
+
+- Settling time is measured from the start to the first sample after the last
+  out-of-band sample. Both errors must remain within ±30 mm and ±5° through
+  the end of the 15 s run, with at least 2 s of observed hold time. The CSV
+  separately flags settling by 10 s. These are provisional simulation criteria.
+- Maximum absolute lateral error includes the initial offset. Overshoot is
+  the greatest sampled excursion to the opposite side of the row from the
+  initial offset; it is zero if the row was never crossed and undefined for
+  a zero-offset start. RMS lateral error is the square root of the trapezoidal
+  time average of squared lateral error.
+- Final lateral and heading errors are signed. Peak yaw and side speeds are
+  absolute command demands over the outgoing intervals. Empty CSV fields mean
+  unavailable or not settled; the terminal telemetry row has no command.
+- Peaks and band crossings are measured at ticks, so a coarse timestep can
+  miss behaviour between samples. Use both errors to judge recovery: a low
+  lateral RMS does not imply that heading stayed under control.
+
+### Results and simulation baseline
+
+At **0.20 m/s** and **0.05 s** per tick, keep **`Ky = 3.2 rad/(m s)`** and
+**`Ktheta = 1.44 s⁻¹`** as the simulation baseline. These correspond to
+`ωn = 0.8 rad/s` and `ζ = 0.9` in the continuous linear approximation. With
+the reference start (+150 mm, +10°), the gain comparison was:
+
+| Case | Settling (s) | Opposite-side overshoot (mm) | Lateral RMS (mm) | Peak yaw (rad/s) | Peak side speed (m/s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Reference | 4.10 | 0.18 | 52.5 | 0.731 | 0.383 |
+| Lower frequency (0.5 rad/s) | 6.20 | 0.21 | 71.0 | 0.345 | 0.286 |
+| Higher frequency (1.1 rad/s) | 3.30 | 0.16 | 43.4 | 1.253 | 0.513 |
+| Lower damping (0.5) | 4.05 | 25.72 | 49.8 | 0.620 | 0.355 |
+| Critical damping (1.0) | 4.15 | 0.00 | 53.7 | 0.759 | 0.390 |
+| Higher damping (1.3) | 5.30 | 0.00 | 57.6 | 0.843 | 0.411 |
+
+The higher-frequency case saved 0.80 s but demanded 71% more peak yaw. Lower
+damping saved only one tick and crossed 25.72 mm beyond the row. Critical
+damping is a close comparison: it eliminated the reference's small sampled
+overshoot at a slight increase in settling time and command demand.
+
+- **Initial conditions:** The five additional starts settled in 1.65–4.85 s
+  with the reference gains. The ±25° heading-only starts drifted about 42 mm
+  sideways despite starting centred. A +300 mm start demanded 0.440 m/s from
+  the faster side, compared with 0.383 m/s for the reference start.
+- **Forward speed:** At 0.10 m/s, recalculating `Ky` from the same target poles
+  reduced settling from 7.20 to 5.00 s but raised peak yaw from 0.731 to
+  1.211 rad/s. At 0.30 m/s, recalculating increased settling from 3.20 to
+  3.85 s and reduced overshoot from 5.12 to 0.19 mm. Matching linear poles
+  does not guarantee identical nonlinear trajectories or actuator demands.
+- **Timestep:** Intervals from 0.025 to 0.50 s passed the local sampled
+  stability check and settled in 4.00–4.13 s in this experiment. At 1.50 s,
+  `Ktheta h = 2.16` exceeds the analytical upper bound of 2. The sampled run
+  did not settle and ended with about 159° of heading error.
+
+The analytical condition describes small-error stability; the CSV and figures
+describe performance for the tested starts in the ideal simulator. The gains
+and command demands do not establish hardware feasibility: effective track,
+motor limits, slip, and perception accuracy still need physical measurements.

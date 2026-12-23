@@ -6,3 +6,4 @@ __pycache__/
 .swiftpm/
 software/vision/data/
 software/vision/runs/
+/simulation/navigation/evaluation-output/

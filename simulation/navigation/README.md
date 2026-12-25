@@ -201,8 +201,9 @@ require trajectory tests; physical suitability requires hardware validation.
 
 `RowSimulation` connects `observe_row()`, `proportional_command()`, and
 `step_pose()`. At tick `k`, the ground-truth pose determines the observation.
-The controller sees only the observation and its settings. The runner applies
-the requested left and right speeds directly and holds them for one tick.
+The controller sees only the observation and its settings. The runner holds
+the applied left and right speeds for one tick. With limits disabled, these
+are the requested side speeds.
 Integrating that motion gives the next pose, which determines the next
 observation. Shorter ticks let the controller react sooner to changing errors;
 exact arc integration alone does not guarantee sampled feedback stability.
@@ -225,11 +226,13 @@ of ticks (within floating-point tolerance); there is no partial final step.
 | `simulation.reset()` | Clears the trace and returns the initial sample for the same configuration. |
 
 Each sample stores `tick`, `sim_time_s = tick * dt_s`, ground-truth `pose`,
-`observation` (lateral and heading errors), and `command` (requested forward
-velocity, yaw rate, and left/right side speeds). The pose and observation are
-at the recorded time. The command applies **from that time until the next
-sample**. A run of `N` steps therefore has `N+1` samples, and the final sample
-has `command=None`. A UI can pause by not calling `step()`, render `current`,
+`observation` (lateral and heading errors), `command` (requested forward
+velocity, yaw rate, and left/right side speeds), `applied_command`, and
+`saturated`. The pose and observation are at the recorded time. The commands
+describe the **outgoing interval**, from that time until the next sample. The
+runner integrates the applied command. A run of `N` steps has `N+1` samples;
+the final sample has both commands set to `None` and `saturated=False`.
+A UI can pause by not calling `step()`, render `current`,
 and draw the trajectory from the recorded poses. Playback speed controls how
 often the UI calls `step()`, without changing `dt_s`.
 
@@ -325,3 +328,57 @@ The analytical condition describes small-error stability; the CSV and figures
 describe performance for the tested starts in the ideal simulator. The gains
 and command demands do not establish hardware feasibility: effective track,
 motor limits, slip, and perception accuracy still need physical measurements.
+
+## Drivetrain speed limits
+
+Set `SimulationConfig.max_side_speed_mps` to a positive finite cap to enable
+saturation; the default `None` reproduces the unlimited simulation. The
+controller still produces `sample.command` as before. `sample.applied_command`
+is equal to it when neither side exceeds the cap, and `sample.saturated` is
+true only when the request had to be scaled.
+
+For requested sides `v_L` and `v_R`, let `peak = max(abs(v_L), abs(v_R))`.
+When `peak > cap`, apply the same factor `cap / peak` to both sides. Forward
+speed `(v_R + v_L) / 2` and yaw rate `(v_R - v_L) / b` shrink together,
+preserving their ratio (turning curvature) when forward speed is nonzero.
+An in-place turn still has zero translation. For example, at `b = 0.50 m`,
+scaling `0.10 / 0.50 m/s` to `0.06 / 0.30 m/s` preserves `2.67 m⁻¹` of
+curvature; clipping each side independently to `0.10 / 0.30 m/s` would reduce
+it to `2.00 m⁻¹`. This describes one instant: the full trajectory may change
+because moving less per tick changes the next tracking errors.
+
+### Reproduce the comparison
+
+From the repository root with optional Matplotlib installed:
+
+```sh
+python -m simulation.navigation.evaluate_controller --drivetrain-limits \
+  --out simulation/navigation/evaluation-output/drivetrain-limits --plots
+```
+
+Open `drivetrain-limits.svg` in the output directory for the trajectory and
+error histories. In both speed panels, dashed lines are requests and solid
+lines are applied speeds; they overlap when the cap is inactive. `summary.csv`
+reports the peak side speeds and saturation counts. The per-tick CSVs include
+both commands. The saturated percentage uses outgoing ticks as its denominator;
+duration sums the intervals held under saturation. Omit `--plots` for CSV-only
+output. The summary's `locally_sampled_stable` column still reports the nominal
+**unsaturated** check; it is not a stability result for the capped loop.
+
+### Reference results
+
+These four 15 s runs use the same +150 mm, +10° start, 0.20 m/s cruise request,
+0.05 s timestep, and baseline gains. All caps below are synthetic.
+
+| Side cap (m/s) | Peak requested / applied (m/s) | Saturated ticks | Saturated time (s) | Settling (s) | Overshoot (mm) | Lateral RMS (mm) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Unlimited | 0.383 / 0.383 | 0 / 300 (0%) | 0.00 | 4.10 | 0.179 | 52.5 |
+| 0.40 | 0.383 / 0.383 | 0 / 300 (0%) | 0.00 | 4.10 | 0.179 | 52.5 |
+| 0.30 | 0.383 / 0.300 | 10 / 300 (3.3%) | 0.50 | 4.20 | 0.179 | 53.4 |
+| 0.15 | 0.383 / 0.150 | 300 / 300 (100%) | 15.00 | 6.50 | 0.193 | 69.4 |
+
+The 0.40 m/s trace matches the unlimited reference. The 0.30 m/s cap trims the
+initial speed demand with a 0.10 s settling penalty in this scenario. The 0.15
+m/s cap is below the cruise request, so it stays active after alignment and
+delays settling by 2.40 s. This quantifies the simulation trade-off; it does
+not establish a physical motor limit.

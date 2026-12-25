@@ -53,6 +53,14 @@ def scenarios() -> tuple[Scenario, ...]:
     return tuple(cases)
 
 
+def drivetrain_limit_scenarios() -> tuple[Scenario, ...]:
+    reference = scenarios()[0]
+    return (reference, *(
+        Scenario(f"cap-{cap:.2f}", "drivetrain-limits", replace(reference.config, max_side_speed_mps=cap))
+        for cap in (0.40, 0.30, 0.15)
+    ))
+
+
 def summary_row(case: Scenario, metrics: TrackingMetrics, bands: SettlingBands) -> dict:
     config = case.config
     v, h = config.forward_velocity_mps, config.dt_s
@@ -73,6 +81,7 @@ def summary_row(case: Scenario, metrics: TrackingMetrics, bands: SettlingBands) 
         "locally_sampled_stable": 0.5 * v * config.ky * h**2 < config.ktheta * h < 2,
         "settled_by_10_s": settling is not None and settling <= 10.0,
         **asdict(metrics),
+        "max_side_speed_mps": config.max_side_speed_mps,
     }
 
 
@@ -80,15 +89,19 @@ def write_trace(path: Path, trace: tuple[SimulationSample, ...]) -> None:
     pose_fields = [field.name for field in fields(trace[0].pose)]
     observation_fields = [field.name for field in fields(trace[0].observation)]
     command_fields = [field.name for field in fields(DriveCommand)]
+    applied_fields = [f"applied_{name}" for name in command_fields]
     with path.open("w", newline="", encoding="utf-8") as stream:
         writer = csv.DictWriter(stream, ["tick", "sim_time_s", *pose_fields,
-                                         *observation_fields, *command_fields])
+                                         *observation_fields, *command_fields, *applied_fields, "saturated"])
         writer.writeheader()
         for sample in trace:
             writer.writerow({
                 "tick": sample.tick, "sim_time_s": sample.sim_time_s,
                 **asdict(sample.pose), **asdict(sample.observation),
                 **(asdict(sample.command) if sample.command is not None else {}),
+                **({f"applied_{name}": value for name, value in asdict(sample.applied_command).items()}
+                   if sample.applied_command is not None else {}),
+                "saturated": sample.saturated,
             })
 
 
@@ -98,6 +111,7 @@ def plot_comparison(
 ) -> None:
     figure, axes = plt.subplots(2, 3, figsize=(13, 7), layout="constrained")
     trajectory, lateral, heading, left, right, legend = axes.flat
+    compare_applied = group == "drivetrain-limits"
     for case, trace in runs:
         times = [sample.sim_time_s for sample in trace]
         errors = [sample.observation.lateral_error_m * 1000 for sample in trace]
@@ -110,20 +124,29 @@ def plot_comparison(
         heading.plot(times, [degrees(s.observation.heading_error_rad) for s in trace], color=color)
         # Outgoing commands have one fewer value than the tick boundaries.
         commands = [s.command for s in trace if s.command is not None]
-        left.stairs([c.left_velocity_mps for c in commands], times, baseline=None, color=color)
-        right.stairs([c.right_velocity_mps for c in commands], times, baseline=None, color=color)
+        if compare_applied:
+            applied = [s.applied_command for s in trace if s.applied_command is not None]
+            left.stairs([c.left_velocity_mps for c in applied], times, baseline=None, color=color)
+            right.stairs([c.right_velocity_mps for c in applied], times, baseline=None, color=color)
+        style = "--" if compare_applied else "-"
+        left.stairs([c.left_velocity_mps for c in commands], times, baseline=None, color=color, linestyle=style)
+        right.stairs([c.right_velocity_mps for c in commands], times, baseline=None, color=color, linestyle=style)
     trajectory.axhline(0, color="0.35", linestyle="--", label="row centreline")
     lateral.axhspan(-bands.lateral_m * 1000, bands.lateral_m * 1000, color="0.9", zorder=0)
     heading.axhspan(-degrees(bands.heading_rad), degrees(bands.heading_rad), color="0.9", zorder=0)
     trajectory.set(xlabel="Along-row position (m)", ylabel="Lateral position (m)")
+    speed_label = "speed" if compare_applied else "speed request"
     for axis, ylabel in zip((lateral, heading, left, right), (
-        "Lateral error (mm)", "Heading error (deg)", "Left speed request (m/s)",
-        "Right speed request (m/s)",
+        "Lateral error (mm)", "Heading error (deg)", f"Left {speed_label} (m/s)",
+        f"Right {speed_label} (m/s)",
     ), strict=True):
         axis.set(xlabel="Simulation time (s)", ylabel=ylabel)
     legend.axis("off")
     legend.legend(*trajectory.get_legend_handles_labels(), loc="center", frameon=False)
-    legend.set_title("Shading: provisional error bands", fontsize="medium")
+    key = "Shading: provisional error bands"
+    if compare_applied:
+        key += "\nSpeed: dashed = requested, solid = applied"
+    legend.set_title(key, fontsize="medium")
     figure.suptitle(f"Proportional row following: {group} (ideal simulation)")
     figure.savefig(path, metadata={"Date": None})
     plt.close(figure)
@@ -133,6 +156,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True, type=Path, help="directory for generated results")
     parser.add_argument("--plots", action="store_true", help="also export SVG comparisons (requires matplotlib)")
+    parser.add_argument("--drivetrain-limits", action="store_true", help="compare the reference run with three synthetic caps")
     args = parser.parse_args()
     if args.plots:
         try:
@@ -147,7 +171,8 @@ def main() -> None:
     bands = SettlingBands()
     rows = []
     runs = []
-    for case in scenarios():
+    cases = drivetrain_limit_scenarios() if args.drivetrain_limits else scenarios()
+    for case in cases:
         trace = RowSimulation(case.config).run()
         rows.append(summary_row(case, measure_tracking(trace, bands), bands))
         write_trace(args.out / f"{case.name}.csv", trace)
@@ -157,7 +182,8 @@ def main() -> None:
         writer.writeheader()
         writer.writerows(rows)
     if args.plots:
-        for group in ("gains", "initial", "speed", "timestep"):
+        groups = ("drivetrain-limits",) if args.drivetrain_limits else ("gains", "initial", "speed", "timestep")
+        for group in groups:
             plot_comparison(plt, args.out / f"{group}.svg", group,
                             [run for run in runs if run[0].group in ("reference", group)], bands)
     print(f"Wrote {len(runs)} scenarios and summary.csv to {args.out}")

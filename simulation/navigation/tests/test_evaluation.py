@@ -1,3 +1,4 @@
+from dataclasses import replace
 from math import sqrt
 
 import pytest
@@ -65,3 +66,20 @@ def test_rejects_incomplete_or_nonchronological_trace():
         measure_tracking(trace[:1])
     with pytest.raises(ValueError, match="increasing timestamps"):
         measure_tracking(trace)
+
+
+def test_saturation_counts_outgoing_ticks_and_uses_their_actual_duration():
+    trace = make_trace([(0, 0, 0), (1, 0, 0), (3, 0, 0), (7, 0, 0)])
+    limited = DriveCommand(0.05, -1.0, 0.35, -0.25)
+    trace = tuple(
+        replace(sample, applied_command=limited, saturated=True) if sample.tick in (0, 2) else sample
+        for sample in trace
+    )
+    result = measure_tracking(trace)
+    assert result.saturated_ticks == 2
+    assert result.saturated_tick_percent == pytest.approx(200 / 3)
+    assert result.saturated_duration_s == 5.0
+    assert result.max_abs_side_speed_mps == 0.7
+    assert result.max_abs_applied_side_speed_mps == 0.7
+    all_limited = tuple(replace(s, applied_command=limited, saturated=True) for s in trace[:-1]) + trace[-1:]
+    assert measure_tracking(all_limited).max_abs_applied_side_speed_mps == 0.35

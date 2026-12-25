@@ -3,7 +3,8 @@
 from dataclasses import dataclass, field
 from math import isclose, isfinite
 
-from .kinematics import Pose, step_pose
+from .drivetrain_limits import limit_side_speeds
+from .kinematics import Pose, step_pose, twist_from_side_speeds
 from .row_following import DriveCommand, proportional_command
 from .row_geometry import RowObservation, StraightRow, observe_row
 
@@ -20,9 +21,13 @@ class SimulationConfig:
     effective_track_m: float
     dt_s: float
     duration_s: float
+    max_side_speed_mps: float | None = None
     num_steps: int = field(init=False)
 
     def __post_init__(self) -> None:
+        cap = self.max_side_speed_mps
+        if cap is not None and (not isfinite(cap) or cap <= 0.0):
+            raise ValueError("max_side_speed_mps must be finite and positive")
         if not isfinite(self.dt_s) or self.dt_s <= 0.0:
             raise ValueError("dt_s must be finite and positive")
         if not isfinite(self.duration_s) or self.duration_s <= 0.0:
@@ -44,7 +49,14 @@ class SimulationSample:
     sim_time_s: float
     pose: Pose
     observation: RowObservation
-    command: DriveCommand | None  # None at the terminal sample.
+    command: DriveCommand | None  # Requested command; None at the terminal sample.
+    applied_command: DriveCommand | None = None
+    saturated: bool = False
+
+    def __post_init__(self) -> None:
+        # Older callers that supply only a request represent an unlimited sample.
+        if self.applied_command is None:
+            object.__setattr__(self, "applied_command", self.command)
 
 
 class RowSimulation:
@@ -83,7 +95,19 @@ class RowSimulation:
                 forward_velocity_mps=config.forward_velocity_mps,
                 effective_track_m=config.effective_track_m,
             )
-        return SimulationSample(tick, tick * config.dt_s, pose, observation, command)
+        applied_command = command
+        saturated = False
+        if command is not None and config.max_side_speed_mps is not None:
+            limited = limit_side_speeds(
+                command.left_velocity_mps, command.right_velocity_mps,
+                max_side_speed_mps=config.max_side_speed_mps,
+            )
+            saturated = limited.saturated
+            if saturated:
+                left, right = limited.left_velocity_mps, limited.right_velocity_mps
+                forward, yaw = twist_from_side_speeds(left, right, effective_track_m=config.effective_track_m)
+                applied_command = DriveCommand(forward, yaw, left, right)
+        return SimulationSample(tick, tick * config.dt_s, pose, observation, command, applied_command, saturated)
 
     def reset(self) -> SimulationSample:
         """Restore tick zero and start a fresh history with the same config."""
@@ -94,7 +118,7 @@ class RowSimulation:
     def step(self) -> SimulationSample:
         """Apply the current command and return the next sample, or stay at the end."""
         current = self.current
-        command = current.command
+        command = current.applied_command
         if command is None:
             return current
         pose = step_pose(

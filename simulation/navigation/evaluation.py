@@ -29,6 +29,10 @@ class TrackingMetrics:
     final_heading_rad: float
     max_abs_yaw_rate_radps: float
     max_abs_side_speed_mps: float
+    max_abs_applied_side_speed_mps: float
+    saturated_ticks: int
+    saturated_tick_percent: float
+    saturated_duration_s: float
 
 
 def measure_tracking(
@@ -54,16 +58,21 @@ def measure_tracking(
         if hold_s >= bands.min_hold_s or isclose(hold_s, bands.min_hold_s, abs_tol=1e-12, rel_tol=0):
             settling = times[entry] - times[0]
 
-    peak_yaw = peak_speed = 0.0
+    peak_yaw = peak_speed = peak_applied_speed = 0.0
+    saturated_intervals = []
     areas = []
     for i, sample in enumerate(trace[:-1]):
         dt_s = times[i + 1] - times[i]
         command = sample.command
-        if dt_s <= 0.0 or command is None:
+        applied = sample.applied_command
+        if dt_s <= 0.0 or command is None or applied is None:
             raise ValueError("each interval needs increasing timestamps and an outgoing command")
         areas.append(dt_s * (lateral[i] ** 2 + lateral[i + 1] ** 2) / 2)
         peak_yaw = max(peak_yaw, abs(command.yaw_rate_radps))
         peak_speed = max(peak_speed, abs(command.left_velocity_mps), abs(command.right_velocity_mps))
+        peak_applied_speed = max(peak_applied_speed, abs(applied.left_velocity_mps), abs(applied.right_velocity_mps))
+        if sample.saturated:
+            saturated_intervals.append(dt_s)
 
     overshoot = None
     if lateral[0] > 0.0:
@@ -74,4 +83,6 @@ def measure_tracking(
         settling, max(map(abs, lateral)), overshoot,
         sqrt(fsum(areas) / (times[-1] - times[0])),
         lateral[-1], heading[-1], peak_yaw, peak_speed,
+        peak_applied_speed, len(saturated_intervals),
+        100 * len(saturated_intervals) / (len(trace) - 1), fsum(saturated_intervals),
     )

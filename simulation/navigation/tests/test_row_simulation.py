@@ -133,3 +133,45 @@ def test_invalid_timing_is_rejected(config, field, value):
 def test_runner_validates_controller_settings_on_initialization(config, field, value):
     with pytest.raises(ValueError, match=field):
         RowSimulation(replace(config, **{field: value}))
+
+
+@pytest.mark.parametrize("cap", [0.0, -0.3, inf, nan])
+def test_invalid_side_speed_limits_are_rejected(config, cap):
+    with pytest.raises(ValueError, match="max_side_speed_mps"):
+        replace(config, max_side_speed_mps=cap)
+
+
+def test_inactive_cap_reproduces_the_unlimited_trace(config):
+    config = replace(config, initial_pose=Pose(0.0, 0.15, radians(10)))
+    unlimited = RowSimulation(config).run()
+    assert RowSimulation(replace(config, max_side_speed_mps=0.4)).run() == unlimited
+    assert all(s.command == s.applied_command and not s.saturated for s in unlimited)
+
+
+def test_limited_simulation_uses_applied_speeds_for_the_outgoing_tick(config):
+    # The aligned robot requests 0.20 m/s per side but moves at 0.15 m/s.
+    simulation = RowSimulation(replace(config, duration_s=0.1, max_side_speed_mps=0.15))
+    start = simulation.current
+    assert start.command == DriveCommand(0.2, 0.0, 0.2, 0.2)
+    assert start.applied_command == DriveCommand(0.15, 0.0, 0.15, 0.15)
+    assert start.saturated
+    assert simulation.step().pose.x_m == pytest.approx(0.0075)
+    end = simulation.step()
+    assert end.pose.x_m == pytest.approx(0.015)
+    assert end.command is end.applied_command is None
+    assert not end.saturated
+
+
+def test_limited_turn_reports_the_applied_yaw_and_side_speeds(config):
+    config = replace(config, initial_pose=Pose(0.0, 0.15, 0.0), max_side_speed_mps=0.24)
+    simulation = RowSimulation(config)
+    start = simulation.current
+    assert start.saturated
+    # Requested left/right 0.32/0.08 scale by 0.75 to 0.24/0.06.
+    assert start.command.yaw_rate_radps == pytest.approx(-0.48)
+    applied = start.applied_command
+    assert applied.left_velocity_mps == pytest.approx(0.24)
+    assert applied.right_velocity_mps == pytest.approx(0.06)
+    assert applied.forward_velocity_mps == pytest.approx(0.15)
+    assert applied.yaw_rate_radps == pytest.approx(-0.36)
+    assert simulation.step().pose.theta_rad == pytest.approx(-0.018)
